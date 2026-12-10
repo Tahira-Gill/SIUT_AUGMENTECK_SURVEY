@@ -159,7 +159,7 @@ function SiutView({ rows }) {
   );
 }
 
-/* ───────── Q1: Augmentec answers view ───────── */
+/* ───────── Q1: Augmenteck answers view ───────── */
 function AugView({ rows }) {
   const [idx, setIdx] = useState(0);
   const a = rows[idx];
@@ -177,7 +177,7 @@ function AugView({ rows }) {
     download(`augmentec_response_${stamp()}.csv`, L);
   }
 
-  if (!a) return <section className="card"><p className="empty">No answer from Augmentec yet.</p></section>;
+  if (!a) return <section className="card"><p className="empty">No answer from Augmenteck yet.</p></section>;
 
   const integ = a.integrations || [];
   const pill = (v) => (v === 'In base scope' ? 'ok' : v === 'Not planned' ? 'x' : v ? 'm' : '');
@@ -284,7 +284,7 @@ export default function Admin() {
       <header className="dash-head">
         <div>
           <div className="brand">SIUT · DAIS</div>
-          <h1>Augmentec review: results</h1>
+          <h1>Augmenteck review: results</h1>
         </div>
         <div className="actions">
           <button className="btn ghost" onClick={load}>Refresh</button>
@@ -294,7 +294,7 @@ export default function Admin() {
 
       <div className="seg" role="tablist">
         <button className={tab === 'siut' ? 'on' : ''} onClick={() => setTab('siut')}>Q2 · SIUT feedback ({siut.length})</button>
-        <button className={tab === 'aug' ? 'on' : ''} onClick={() => setTab('aug')}>Q1 · Augmentec answers ({aug.length})</button>
+        <button className={tab === 'aug' ? 'on' : ''} onClick={() => setTab('aug')}>Q1 · Augmenteck answers ({aug.length})</button>
       </div>
 
       {err && <div className="error">{err}</div>}

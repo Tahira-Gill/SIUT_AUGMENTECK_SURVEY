@@ -110,7 +110,7 @@ export default function AugmentecForm() {
       <header className="hero">
         <div className="brand">SIUT · HIMS Committee</div>
         <h1>Integrations and data migration</h1>
-        <p className="sub">For the Augmentec team</p>
+        <p className="sub">For the Augmenteck team</p>
         <p className="intro">Please set out the planned integrations (FIMS, lab instruments, radiology/PACS and others) and your approach to migrating and validating legacy data. SIUT will review your answers alongside feedback from its own departments.</p>
       </header>
 

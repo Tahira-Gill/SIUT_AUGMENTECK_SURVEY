@@ -116,9 +116,9 @@ export default function SiutForm() {
 
       <header className="hero">
         <div className="brand">SIUT · DAIS</div>
-        <h1>Working with Augmentec</h1>
+        <h1>Working with Augmenteck</h1>
         <p className="sub">SIUT feedback survey: committees and departments</p>
-        <p className="intro">We want an honest picture of how the Augmentec partnership is going from SIUT’s side. It takes about 5 minutes. Short phrases are fine. Responses go only to the DAIS team, and results are reported by department, never by name.</p>
+        <p className="intro">We want an honest picture of how the Augmenteck partnership is going from SIUT’s side. It takes about 5 minutes. Short phrases are fine. Responses go only to the DAIS team, and results are reported by department, never by name.</p>
       </header>
 
       <form onSubmit={submit} noValidate>
@@ -153,7 +153,7 @@ export default function SiutForm() {
         </section>
 
         <section className="card">
-          <h2><span className="qnum">Q2</span> Working with Augmentec</h2>
+          <h2><span className="qnum">Q2</span> Working with Augmenteck</h2>
           <p className="help">From your committee’s or department’s point of view, list up to five things that are working well and up to five that are not. Put the most important first.</p>
           <div className="pair">
             <PointList tone="good" title="What is working well" rows={good} onChange={update(setGood)} />
@@ -162,7 +162,7 @@ export default function SiutForm() {
         </section>
 
         <section className="card">
-          <h2 className="small">Overall, how satisfied is your department with working with Augmentec so far? <span className="opt">(optional)</span></h2>
+          <h2 className="small">Overall, how satisfied is your department with working with Augmenteck so far? <span className="opt">(optional)</span></h2>
           <div className="rating">
             {SCALE.map((label, i) => (
               <button type="button" key={label} className={rating === i + 1 ? 'on' : ''}
@@ -175,7 +175,7 @@ export default function SiutForm() {
         </section>
 
         <section className="card">
-          <h2 className="small">If Augmentec could fix only one thing next month, what should it be? <span className="opt">(optional)</span></h2>
+          <h2 className="small">If Augmenteck could fix only one thing next month, what should it be? <span className="opt">(optional)</span></h2>
           <textarea rows={3} maxLength={1000} value={fixFirst} onChange={(e) => setFixFirst(e.target.value)} />
         </section>
 

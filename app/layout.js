@@ -1,8 +1,8 @@
 import './globals.css';
 
 export const metadata = {
-  title: 'Augmentec review | SIUT',
-  description: 'Augmentec integrations questionnaire and SIUT department feedback',
+  title: 'Augmenteck review | SIUT',
+  description: 'Augmenteck integrations questionnaire and SIUT department feedback',
 };
 
 export const viewport = { width: 'device-width', initialScale: 1 };

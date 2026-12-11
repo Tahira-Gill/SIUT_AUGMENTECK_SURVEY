@@ -6,6 +6,7 @@ import {
   AUG_QUESTIONS_A, AUG_QUESTIONS_B, AUG_QUESTIONS_B_AFTER,
 } from '../../lib/survey';
 import { supabase } from '../../lib/supabase';
+import Header from '../../components/Header';
 
 const COLS = [
   ['scope', 'Scope'],
@@ -94,7 +95,8 @@ export default function AugmentecForm() {
   if (status === 'done') {
     return (
       <main className="wrap">
-        <div className="card thanks">
+        <Header title="SIUT HIMS Project: Integrations and Data Migration" />
+        <div className="thanks">
           <div className="tick">✓</div>
           <h1>Thank you</h1>
           <p className="help">SIUT has your response. The HIMS committee will review it and follow up on any open points.</p>
@@ -104,15 +106,9 @@ export default function AugmentecForm() {
   }
 
   return (
-    <main className="wrap aug">
-      <div className="progress"><span style={{ width: `${progress}%` }} /></div>
-
-      <header className="hero">
-        <div className="brand">SIUT · HIMS Committee</div>
-        <h1>Integrations and data migration</h1>
-        <p className="sub">For the Augmenteck team</p>
-        <p className="intro">Please set out the planned integrations (FIMS, lab instruments, radiology/PACS and others) and your approach to migrating and validating legacy data. SIUT will review your answers alongside feedback from its own departments.</p>
-      </header>
+    <main className="wrap">
+      <Header title="SIUT HIMS Project: Integrations and Data Migration" sub="For the Augmenteck team" />
+      <p className="help">Please set out the planned integrations (FIMS, lab instruments, radiology/PACS and others) and your approach to migrating and validating legacy data.</p>
 
       <form onSubmit={submit} noValidate>
         <section className="card">
@@ -126,7 +122,7 @@ export default function AugmentecForm() {
         </section>
 
         <section className="card">
-          <h2><span className="qnum">Q1</span> Integrations and data migration</h2>
+          <h2>Integrations and data migration</h2>
 
           <h3 className="sub-h"><span className="lettered">A</span>Planned integrations</h3>
           <p className="help">One row per system. Leave a row blank if it doesn’t apply.</p>
@@ -178,8 +174,7 @@ export default function AugmentecForm() {
         <button className="btn primary" disabled={status === 'sending'}>
           {status === 'sending' ? 'Submitting…' : 'Submit to SIUT'}
         </button>
-        <p className="foot">Sindh Institute of Urology and Transplantation · HIMS Committee</p>
-      </form>
+              </form>
     </main>
   );
 }

@@ -68,9 +68,12 @@ create table if not exists public.siut_feedback (
 
   department       text not null,
   department_other text,                 -- filled when department = 'Other'
-  role             text not null
+  role             text
     check (role in ('Committee member','Head of department / section head',
                     'Manager / supervisor','Staff member / end user')),
+  readiness_understanding text check (readiness_understanding in ('Good','Partial','Limited')),
+  readiness_involvement   text check (readiness_involvement   in ('Good','Partial','Limited')),
+  readiness_confidence    text check (readiness_confidence    in ('Good','Partial','Limited')),
   respondent_name  text,                 -- optional
 
   -- Arrays of: { "rank": 1-5, "text": "...", "area": "..." or null }
@@ -99,7 +102,7 @@ create table if not exists public.survey_admins (
 
 delete from public.survey_admins;                       -- keep only the email below
 insert into public.survey_admins (email)
-values ('YOUR_EMAIL_HERE@siut.org');                    -- ◀◀ CHANGE THIS TO YOUR EMAIL
+values ('cts.siut@gmail.com'), ('tahiratariqgill@gmail.com');                    -- ◀◀ CHANGE THIS TO YOUR EMAIL
 
 create or replace function public.is_survey_admin()
 returns boolean

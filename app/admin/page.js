@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { AREAS, TABLES, AUG_REVIEW } from '../../lib/survey';
+import { TABLES, AUG_REVIEW, READINESS, LIGHTS } from '../../lib/survey';
+import Header from '../../components/Header';
 import { supabase } from '../../lib/supabase';
 
 const deptOf = (r) => (r.department === 'Other' && r.department_other ? r.department_other : r.department);
@@ -14,7 +15,7 @@ function Bars({ data, tone }) {
       {data.map((d) => (
         <div className="bar-row" key={d.label}>
           <span className="bar-label" title={d.label}>{d.label}</span>
-          <span className="bar-track"><span className={`bar-fill ${tone}`} style={{ width: `${(d.n / max) * 100}%` }} /></span>
+          <span className="bar-track"><span className="bar-fill" style={{ width: `${(d.n / max) * 100}%` }} /></span>
           <span className="bar-n">{d.n}</span>
         </div>
       ))}
@@ -36,9 +37,8 @@ function Login() {
   }
   return (
     <main className="wrap narrow">
-      <form className="card" onSubmit={go}>
-        <div className="brand">SIUT · DAIS</div>
-        <h1>Results dashboard</h1>
+      <Header title="Results dashboard" />
+      <form onSubmit={go}>
         <p className="help">Sign in with your dashboard account.</p>
         <label><span>Email</span><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
         <label><span>Password</span><input type="password" value={pw} onChange={(e) => setPw(e.target.value)} /></label>
@@ -59,9 +59,35 @@ function download(name, lines) {
 const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 const stamp = () => new Date().toLocaleDateString('en-CA');
 
-/* ───────── Q2: SIUT feedback view ───────── */
+/* ───────── SIUT feedback view ───────── */
+function Readiness({ rows }) {
+  return (
+    <div>
+      {READINESS.map((r) => {
+        const c = { Limited: 0, Partial: 0, Good: 0 };
+        rows.forEach((x) => { if (c[x[r.key]] !== undefined) c[x[r.key]]++; });
+        const n = c.Limited + c.Partial + c.Good;
+        const w = (k) => (n ? `${(c[k] / n) * 100}%` : '0');
+        return (
+          <div className="rrow" key={r.key}>
+            <span>{r.label}</span>
+            <span className="stack" aria-label={`Limited ${c.Limited}, Partial ${c.Partial}, Good ${c.Good}`}>
+              {c.Limited > 0 && <span className="r" style={{ width: w('Limited') }}>{c.Limited}</span>}
+              {c.Partial > 0 && <span className="a" style={{ width: w('Partial') }}>{c.Partial}</span>}
+              {c.Good > 0 && <span className="g" style={{ width: w('Good') }}>{c.Good}</span>}
+            </span>
+            <span className="nums">n={n}</span>
+          </div>
+        );
+      })}
+      <p className="legend">(<span className="light sm green" />Good, <span className="light sm amber" />Partial, <span className="light sm red" />Limited)</p>
+    </div>
+  );
+}
+
 function SiutView({ rows }) {
   const [dept, setDept] = useState('All');
+  const [q, setQ] = useState(1);
   const departments = useMemo(() => {
     const m = {};
     rows.forEach((r) => { const d = deptOf(r); m[d] = (m[d] || 0) + 1; });
@@ -71,26 +97,16 @@ function SiutView({ rows }) {
 
   const G = [], B = [];
   F.forEach((r) => {
-    (r.working_well || []).forEach((p) => G.push({ ...p, dept: deptOf(r) }));
-    (r.not_working || []).forEach((p) => B.push({ ...p, dept: deptOf(r) }));
+    (r.working_well || []).forEach((p) => G.push({ ...p, dept: deptOf(r), who: r.respondent_name }));
+    (r.not_working || []).forEach((p) => B.push({ ...p, dept: deptOf(r), who: r.respondent_name }));
   });
-  const areaCounts = (list) => {
-    const m = {};
-    list.forEach((p) => { const a = p.area || 'Untagged'; m[a] = (m[a] || 0) + 1; });
-    const order = [...AREAS, 'Untagged'];
-    return Object.entries(m).map(([label, n]) => ({ label, n }))
-      .sort((a, b) => b.n - a.n || order.indexOf(a.label) - order.indexOf(b.label));
-  };
-  const ratings = F.map((r) => r.overall_rating).filter((x) => typeof x === 'number');
-  const avg = ratings.length ? (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1) : '–';
 
   function exportCsv() {
-    const L = [['submitted_at', 'department', 'role', 'name', 'type', 'rank', 'area', 'point', 'overall_rating', 'fix_first'].join(',')];
+    const L = [['submitted_at', 'participant', 'department', ...READINESS.map((r) => r.label), 'type', 'rank', 'point'].join(',')];
     rows.forEach((r) => {
-      const base = [r.created_at, deptOf(r), r.role, r.respondent_name];
-      const tail = [r.overall_rating, r.fix_first];
-      (r.working_well || []).forEach((p) => L.push([...base, 'Working well', p.rank, p.area, p.text, ...tail].map(esc).join(',')));
-      (r.not_working || []).forEach((p) => L.push([...base, 'Not working', p.rank, p.area, p.text, ...tail].map(esc).join(',')));
+      const base = [r.created_at, r.respondent_name, deptOf(r), ...READINESS.map((x) => r[x.key])];
+      (r.working_well || []).forEach((p) => L.push([...base, 'Working well', p.rank, p.text].map(esc).join(',')));
+      (r.not_working || []).forEach((p) => L.push([...base, 'Not working well', p.rank, p.text].map(esc).join(',')));
     });
     download(`siut_feedback_${stamp()}.csv`, L);
   }
@@ -99,13 +115,15 @@ function SiutView({ rows }) {
     <ul className="points">
       {[...items].sort((a, b) => a.rank - b.rank).map((p, i) => (
         <li key={i}>
-          <span className={`rank ${tone}`}>#{p.rank}</span>
-          <div><div>{p.text}</div><div className="meta">{p.dept}{p.area ? ` · ${p.area}` : ''}</div></div>
+          <span className={`rank ${tone}`}>{p.rank}.</span>
+          <div><div>{p.text}</div><div className="meta">{p.who ? `${p.who} · ` : ''}{p.dept}</div></div>
         </li>
       ))}
       {!items.length && <p className="empty">Nothing yet.</p>}
     </ul>
   );
+
+  const short = (l) => l.replace(' of the HIMS project', '').replace(' in the HIMS project', '');
 
   return (
     <>
@@ -120,40 +138,53 @@ function SiutView({ rows }) {
       <div className="tiles">
         <div className="tile"><span className="big">{F.length}</span><span>responses</span></div>
         <div className="tile"><span className="big">{dept === 'All' ? departments.length : 1}</span><span>departments</span></div>
-        <div className="tile good"><span className="big">{G.length}</span><span>points working well</span></div>
-        <div className="tile bad"><span className="big">{B.length}</span><span>points not working</span></div>
-        <div className="tile"><span className="big">{avg}<small>/5</small></span><span>satisfaction (n={ratings.length})</span></div>
+        <div className="tile good"><span className="big">{G.length}</span><span>things working well</span></div>
+        <div className="tile bad"><span className="big">{B.length}</span><span>things not working well</span></div>
       </div>
 
-      <section className="card">
-        <h2><span className="qnum">Q2</span> Themes</h2>
+      <div className="tabs" role="tablist">
+        <button type="button" role="tab" aria-selected={q === 1} className={`tab ${q === 1 ? 'on' : ''}`} onClick={() => setQ(1)}>1. Department Readiness</button>
+        <button type="button" role="tab" aria-selected={q === 2} className={`tab ${q === 2 ? 'on' : ''}`} onClick={() => setQ(2)}>2. Working with Augmenteck</button>
+      </div>
+
+      <section className="section" hidden={q !== 1}>
+        <h2>1. Department Readiness</h2>
+        <Readiness rows={F} />
+      </section>
+
+      <section className="section" hidden={q !== 2}>
+        <h2>2. Working with Augmenteck</h2>
         <div className="pair">
-          <div><h3 className="tone-good">What is working well</h3><Bars data={areaCounts(G)} tone="good" /></div>
-          <div><h3 className="tone-bad">What is not working</h3><Bars data={areaCounts(B)} tone="bad" /></div>
+          <div><h3 className="tone-good">A. Working well ({G.length})</h3>{list(G, 'good')}</div>
+          <div><h3 className="tone-bad">B. Not working well ({B.length})</h3>{list(B, 'bad')}</div>
         </div>
       </section>
 
-      <section className="card">
-        <h2>Every point, most important first</h2>
-        <div className="pair">
-          <div><h3 className="tone-good">What is working well ({G.length})</h3>{list(G, 'good')}</div>
-          <div><h3 className="tone-bad">What is not working ({B.length})</h3>{list(B, 'bad')}</div>
-        </div>
-      </section>
-
-      <section className="card">
-        <h2 className="small">“Fix one thing next month”</h2>
-        <ul className="points">
-          {F.filter((r) => r.fix_first).map((r) => (
-            <li key={r.id}><div><div>{r.fix_first}</div><div className="meta">{deptOf(r)}</div></div></li>
-          ))}
-          {!F.some((r) => r.fix_first) && <p className="empty">Nothing yet.</p>}
-        </ul>
-      </section>
-
-      <section className="card">
+      <section className="section">
         <h2 className="small">Responses by department</h2>
-        <Bars data={departments.map(([label, n]) => ({ label, n }))} tone="neutral" />
+        <Bars data={departments.map(([label, n]) => ({ label, n }))} />
+      </section>
+
+      <section className="section" hidden={q !== 1}>
+        <h2 className="small">All responses</h2>
+        <div className="scroll">
+          <table className="itab">
+            <thead><tr><th>Date</th><th>Participant</th><th>Department</th>{READINESS.map((r) => <th key={r.key}>{short(r.label)}</th>)}</tr></thead>
+            <tbody>
+              {F.map((r) => (
+                <tr key={r.id}>
+                  <td>{new Date(r.created_at).toLocaleDateString('en-GB')}</td>
+                  <td>{r.respondent_name}</td>
+                  <td>{deptOf(r)}</td>
+                  {READINESS.map((x) => {
+                    const l = LIGHTS.find((y) => y.value === r[x.key]);
+                    return <td key={x.key}>{l ? <><span className={`light sm ${l.color}`} style={{ marginLeft: 0 }} />{l.value}</> : ''}</td>;
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
     </>
   );
@@ -177,7 +208,7 @@ function AugView({ rows }) {
     download(`augmentec_response_${stamp()}.csv`, L);
   }
 
-  if (!a) return <section className="card"><p className="empty">No answer from Augmenteck yet.</p></section>;
+  if (!a) return <section className="section"><p className="empty">No answer from Augmenteck yet.</p></section>;
 
   const integ = a.integrations || [];
   const pill = (v) => (v === 'In base scope' ? 'ok' : v === 'Not planned' ? 'x' : v ? 'm' : '');
@@ -211,8 +242,8 @@ function AugView({ rows }) {
         <div className="tile bad"><span className="big">{gaps}</span><span>gaps to follow up</span></div>
       </div>
 
-      <section className="card">
-        <h2><span className="qnum">A</span> Planned integrations</h2>
+      <section className="section">
+        <h2>A. Planned integrations</h2>
         <div className="scroll">
           <table className="itab">
             <thead><tr><th>System</th><th>Scope</th><th>Standard</th><th>Flow</th><th>Timing</th><th>Go-live</th><th>Notes</th></tr></thead>
@@ -231,8 +262,8 @@ function AugView({ rows }) {
         </div>
       </section>
 
-      <section className="card">
-        <h2><span className="qnum">B</span> Written answers</h2>
+      <section className="section">
+        <h2>B. Written answers</h2>
         {AUG_REVIEW.map(([n, l, k]) => (
           <div className="ans" key={k}>
             <b>{n} · {l}{k === 'b4_rollback_plan' && a.b4_cutover ? ` (${a.b4_cutover})` : ''}</b>
@@ -281,20 +312,18 @@ export default function Admin() {
 
   return (
     <main className="wrap wide">
-      <header className="dash-head">
-        <div>
-          <div className="brand">SIUT · DAIS</div>
-          <h1>Augmenteck review: results</h1>
-        </div>
+      <Header title="SIUT HIMS Project: Feedback Results" />
+      <div className="dash-head">
+        <div />
         <div className="actions">
           <button className="btn ghost" onClick={load}>Refresh</button>
           <button className="btn ghost" onClick={() => supabase().auth.signOut()}>Sign out</button>
         </div>
-      </header>
+      </div>
 
       <div className="seg" role="tablist">
-        <button className={tab === 'siut' ? 'on' : ''} onClick={() => setTab('siut')}>Q2 · SIUT feedback ({siut.length})</button>
-        <button className={tab === 'aug' ? 'on' : ''} onClick={() => setTab('aug')}>Q1 · Augmenteck answers ({aug.length})</button>
+        <button className={tab === 'siut' ? 'on' : ''} onClick={() => setTab('siut')}>SIUT committee feedback ({siut.length})</button>
+        <button className={tab === 'aug' ? 'on' : ''} onClick={() => setTab('aug')}>Augmenteck: integrations and migration ({aug.length})</button>
       </div>
 
       {err && <div className="error">{err}</div>}

@@ -1,93 +1,61 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { DEPARTMENTS, ROLES, AREAS, SCALE, TABLES } from '../../lib/survey';
+import { useState } from 'react';
+import Header from '../../components/Header';
+import { READINESS, LIGHTS, TABLES } from '../../lib/survey';
 import { supabase } from '../../lib/supabase';
 
 const MAX = 5;
-const emptyList = () => Array.from({ length: MAX }, () => ({ text: '', area: '' }));
+const blank = () => Array(MAX).fill('');
 
-function PointList({ tone, title, rows, onChange }) {
+function TopFive({ title, values, onChange }) {
   return (
-    <div className={`list ${tone}`}>
-      <div className="list-head">
-        <span className="dot" />
-        <h3>{title}</h3>
-        <span className="hint">at least 1</span>
-      </div>
-      {rows.map((r, i) => (
-        <div className="point" key={i}>
-          <span className="num">{i + 1}</span>
-          <input
-            type="text"
-            value={r.text}
-            maxLength={300}
-            aria-label={`${title}, point ${i + 1}`}
-            placeholder={i === 0 ? (tone === 'good' ? 'e.g. Quick response to bug reports' : 'e.g. Lab results not flowing into HIMS') : ''}
-            onChange={(e) => onChange(i, { ...r, text: e.target.value })}
-          />
-          <select
-            value={r.area}
-            aria-label={`Area for point ${i + 1} (optional)`}
-            className={r.area ? '' : 'muted'}
-            onChange={(e) => onChange(i, { ...r, area: e.target.value })}
-          >
-            <option value="">Area (optional)</option>
-            {AREAS.map((a) => <option key={a}>{a}</option>)}
-          </select>
+    <>
+      <p className="q">{title}</p>
+      {values.map((v, i) => (
+        <div className="line" key={i}>
+          <span className="n">{i + 1}.</span>
+          <input type="text" value={v} maxLength={300} aria-label={`${title} ${i + 1}`}
+            onChange={(e) => onChange(values.map((x, j) => (j === i ? e.target.value : x)))} />
         </div>
       ))}
-    </div>
+    </>
   );
 }
 
 export default function SiutForm() {
-  const [department, setDepartment] = useState('');
-  const [departmentOther, setDepartmentOther] = useState('');
-  const [role, setRole] = useState('');
   const [name, setName] = useState('');
-  const [good, setGood] = useState(emptyList);
-  const [bad, setBad] = useState(emptyList);
-  const [rating, setRating] = useState(null);
-  const [fixFirst, setFixFirst] = useState('');
+  const [dept, setDept] = useState('');
+  const [ready, setReady] = useState({});
+  const [good, setGood] = useState(blank);
+  const [bad, setBad] = useState(blank);
+  const [tab, setTab] = useState(1);
   const [status, setStatus] = useState('idle');
   const [error, setError] = useState('');
 
-  const filled = (l) => l.filter((r) => r.text.trim());
-  const progress = useMemo(() => {
-    const checks = [department, role, filled(good).length, filled(bad).length, rating, fixFirst.trim()];
-    return Math.round((checks.filter(Boolean).length / checks.length) * 100);
-  }, [department, role, good, bad, rating, fixFirst]);
-
-  const update = (setter) => (i, v) => setter((prev) => prev.map((r, j) => (j === i ? v : r)));
-
-  function reset() {
-    setGood(emptyList()); setBad(emptyList()); setRating(null); setFixFirst(''); setStatus('idle');
-  }
+  const filled = (l) => l.map((t) => t.trim()).filter(Boolean);
 
   async function submit(e) {
     e.preventDefault();
-    let msg = '';
-    if (!department) msg = 'Please choose your committee or department.';
-    else if (department === 'Other' && !departmentOther.trim()) msg = 'Please type your department name.';
-    else if (!role) msg = 'Please choose your role.';
-    else if (!filled(good).length) msg = 'Q2: please add at least 1 point under “What is working well”.';
-    else if (!filled(bad).length) msg = 'Q2: please add at least 1 point under “What is not working”.';
-    if (msg) { setError(msg); return; }
+    let msg = '', goTo = null;
+    if (!name.trim()) msg = 'Please enter your name.';
+    else if (!dept.trim()) msg = 'Please enter your department or section.';
+    else if (READINESS.some((r) => !ready[r.key])) { msg = 'Question 1: please choose a colour for each row.'; goTo = 1; }
+    else if (!filled(good).length) { msg = 'Question 2 A: please list at least one thing that is working well.'; goTo = 2; }
+    else if (!filled(bad).length) { msg = 'Question 2 B: please list at least one thing that is not working well.'; goTo = 2; }
+    if (msg) { setError(msg); if (goTo) setTab(goTo); return; }
     setError(''); setStatus('sending');
 
-    const clean = (l) => filled(l).map((r, i) => ({ rank: i + 1, text: r.text.trim(), area: r.area || null }));
+    const toItems = (l) => filled(l).map((text, i) => ({ rank: i + 1, text, area: null }));
     try {
-      const { error: err } = await supabase().from(TABLES.siut).insert({
-        department,
-        department_other: department === 'Other' ? departmentOther.trim() : null,
-        role,
-        respondent_name: name.trim() || null,
-        working_well: clean(good),
-        not_working: clean(bad),
-        overall_rating: rating,
-        fix_first: fixFirst.trim() || null,
-      });
+      const row = {
+        respondent_name: name.trim(),
+        department: dept.trim(),
+        working_well: toItems(good),
+        not_working: toItems(bad),
+      };
+      READINESS.forEach((r) => { row[r.key] = ready[r.key]; });
+      const { error: err } = await supabase().from(TABLES.siut).insert(row);
       if (err) throw err;
       setStatus('done');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -97,14 +65,19 @@ export default function SiutForm() {
     }
   }
 
+  function reset() {
+    setName(''); setDept(''); setReady({}); setGood(blank()); setBad(blank()); setTab(1); setStatus('idle');
+  }
+
   if (status === 'done') {
     return (
       <main className="wrap">
-        <div className="card thanks">
+        <Header title="SIUT HIMS Project: Committee Feedback Survey" />
+        <div className="thanks">
           <div className="tick">✓</div>
           <h1>Thank you</h1>
-          <p className="help">Your feedback is in. DAIS will combine every department’s answers and share a summary with the committee.</p>
-          <button className="btn ghost" onClick={reset}>Submit for another department</button>
+          <p className="help">Your feedback has been submitted.</p>
+          <button className="btn ghost" onClick={reset}>Submit another response</button>
         </div>
       </main>
     );
@@ -112,78 +85,83 @@ export default function SiutForm() {
 
   return (
     <main className="wrap">
-      <div className="progress"><span style={{ width: `${progress}%` }} /></div>
-
-      <header className="hero">
-        <div className="brand">SIUT · DAIS</div>
-        <h1>Working with Augmenteck</h1>
-        <p className="sub">SIUT feedback survey: committees and departments</p>
-        <p className="intro">We want an honest picture of how the Augmenteck partnership is going from SIUT’s side. It takes about 5 minutes. Short phrases are fine. Responses go only to the DAIS team, and results are reported by department, never by name.</p>
-      </header>
+      <Header title="SIUT HIMS Project: Committee Feedback Survey" />
 
       <form onSubmit={submit} noValidate>
-        <section className="card">
-          <h2>About you</h2>
+        <div className="section">
           <div className="grid2">
             <label>
-              <span>Committee / department <b>*</b></span>
-              <select value={department} onChange={(e) => setDepartment(e.target.value)}>
-                <option value="">Choose…</option>
-                {DEPARTMENTS.map((d) => <option key={d}>{d}</option>)}
-              </select>
-            </label>
-            {department === 'Other' && (
-              <label>
-                <span>Department name <b>*</b></span>
-                <input type="text" value={departmentOther} onChange={(e) => setDepartmentOther(e.target.value)} />
-              </label>
-            )}
-            <label>
-              <span>Your role <b>*</b></span>
-              <select value={role} onChange={(e) => setRole(e.target.value)}>
-                <option value="">Choose…</option>
-                {ROLES.map((r) => <option key={r}>{r}</option>)}
-              </select>
-            </label>
-            <label>
-              <span>Name <span className="opt">(optional)</span></span>
+              <span>Participant Name <span className="req">*</span></span>
               <input type="text" value={name} onChange={(e) => setName(e.target.value)} />
             </label>
+            <label>
+              <span>Department/Section <span className="req">*</span></span>
+              <input type="text" value={dept} onChange={(e) => setDept(e.target.value)} />
+            </label>
           </div>
-        </section>
+        </div>
 
-        <section className="card">
-          <h2><span className="qnum">Q2</span> Working with Augmenteck</h2>
-          <p className="help">From your committee’s or department’s point of view, list up to five things that are working well and up to five that are not. Put the most important first.</p>
-          <div className="pair">
-            <PointList tone="good" title="What is working well" rows={good} onChange={update(setGood)} />
-            <PointList tone="bad" title="What is not working" rows={bad} onChange={update(setBad)} />
-          </div>
-        </section>
+        <div className="tabs" role="tablist">
+          <button type="button" role="tab" aria-selected={tab === 1} className={`tab ${tab === 1 ? 'on' : ''}`} onClick={() => setTab(1)}>
+            1. Department Readiness{READINESS.every((r) => ready[r.key]) && <span className="done">✓</span>}
+          </button>
+          <button type="button" role="tab" aria-selected={tab === 2} className={`tab ${tab === 2 ? 'on' : ''}`} onClick={() => setTab(2)}>
+            2. Working with Augmenteck{filled(good).length > 0 && filled(bad).length > 0 && <span className="done">✓</span>}
+          </button>
+        </div>
 
-        <section className="card">
-          <h2 className="small">Overall, how satisfied is your department with working with Augmenteck so far? <span className="opt">(optional)</span></h2>
-          <div className="rating">
-            {SCALE.map((label, i) => (
-              <button type="button" key={label} className={rating === i + 1 ? 'on' : ''}
-                onClick={() => setRating(rating === i + 1 ? null : i + 1)}>
-                <span className="n">{i + 1}</span>
-                <span className="l">{label}</span>
-              </button>
-            ))}
-          </div>
-        </section>
+        <div className="section" hidden={tab !== 1}>
+          <h2>1. Department Readiness</h2>
+          <table className="rtable">
+            <thead>
+              <tr>
+                <th aria-label="Item" />
+                {LIGHTS.map((l) => (
+                  <th className="c" key={l.value}><span className={`light ${l.color}`} title={l.value} aria-label={l.value} /></th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {READINESS.map((r) => (
+                <tr key={r.key}>
+                  <td>{r.label}</td>
+                  {LIGHTS.map((l) => (
+                    <td className="c" key={l.value}>
+                      <button type="button" className={`pick ${ready[r.key] === l.value ? 'on' : ''}`}
+                        aria-label={`${r.label}: ${l.value}`} aria-pressed={ready[r.key] === l.value}
+                        onClick={() => setReady({ ...ready, [r.key]: l.value })}>
+                        <span className={`light ${l.color}`} />
+                      </button>
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="legend">
+            (<span className="light sm green" />Good, <span className="light sm amber" />Partial, <span className="light sm red" />Limited)
+          </p>
+        </div>
 
-        <section className="card">
-          <h2 className="small">If Augmenteck could fix only one thing next month, what should it be? <span className="opt">(optional)</span></h2>
-          <textarea rows={3} maxLength={1000} value={fixFirst} onChange={(e) => setFixFirst(e.target.value)} />
-        </section>
+        <div className="section" hidden={tab !== 2}>
+          <h2>2. Working with Augmenteck</h2>
+          <TopFive title="A. What are the top five things that are working well with Augmenteck?" values={good} onChange={setGood} />
+          <TopFive title="B. What are the top five things that are not working well with Augmenteck?" values={bad} onChange={setBad} />
+        </div>
 
         {error && <div className="error">{error}</div>}
-        <button className="btn primary" disabled={status === 'sending'}>
-          {status === 'sending' ? 'Submitting…' : 'Submit feedback'}
-        </button>
-        <p className="foot">Data Analytics & Improvement Sciences · Division of Cardiothoracic Sciences · SIUT</p>
+        {tab === 1 ? (
+          <button type="button" className="btn primary" onClick={() => { setTab(2); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>
+            Next: Question 2 →
+          </button>
+        ) : (
+          <div className="navrow">
+            <button type="button" className="btn ghost" onClick={() => setTab(1)}>← Back</button>
+            <button className="btn primary" disabled={status === 'sending'}>
+              {status === 'sending' ? 'Submitting…' : 'Submit'}
+            </button>
+          </div>
+        )}
       </form>
     </main>
   );

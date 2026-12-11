@@ -1,30 +1,22 @@
 import Link from 'next/link';
+import Header from '../components/Header';
 
 export default function Home() {
   return (
     <main className="wrap">
-      <header className="hero">
-        <div className="brand">SIUT</div>
-        <h1>Augmenteck review</h1>
-        <p className="sub">Please choose the form for your team</p>
-      </header>
+      <Header title="SIUT HIMS Project: Feedback Forms" />
       <div className="pair">
-        <Link href="/augmenteck" className="card choice">
-          <span className="qnum">Q1</span>
-          <h2>Augmenteck team</h2>
-          <p className="help">Integrations and data migration</p>
+        <Link href="/siut" className="choice">
+          <h2>SIUT committee feedback survey</h2>
+          <p className="help">For SIUT committees and departments</p>
           <span className="go-link">Open form →</span>
         </Link>
-        <Link href="/siut" className="card choice">
-          <span className="qnum">Q2</span>
-          <h2>SIUT committees and departments</h2>
-          <p className="help">Working with Augmenteck: what is and isn’t working</p>
+        <Link href="/augmenteck" className="choice">
+          <h2>Integrations and data migration</h2>
+          <p className="help">For the Augmenteck team</p>
           <span className="go-link">Open form →</span>
         </Link>
       </div>
-      <p className="foot">
-        <Link href="/admin" className="dash-link">Results dashboard (sign in) →</Link>
-      </p>
     </main>
   );
 }

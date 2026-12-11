@@ -2,45 +2,22 @@
 
 import { useState } from 'react';
 import Header from '../../components/Header';
-import { useVoice, MicButton, splitPoints } from '../../components/useVoice';
 import { READINESS, LIGHTS, TABLES } from '../../lib/survey';
 import { supabase } from '../../lib/supabase';
 
 const MAX = 5;
 const blank = () => Array(MAX).fill('');
 
-function TopFive({ id, title, values, setValues, showMissing, voice }) {
-  // "Speak all five": split the spoken answer into points and fill the empty lines in order
-  function fillFromSpeech(text) {
-    const pts = splitPoints(text);
-    if (!pts.length) return;
-    setValues((prev) => {
-      const next = [...prev];
-      let k = 0;
-      for (let i = 0; i < next.length && k < pts.length; i++) if (!next[i].trim()) next[i] = pts[k++];
-      if (k < pts.length) {
-        const last = next.length - 1;
-        next[last] = [next[last].trim(), ...pts.slice(k)].filter(Boolean).join('; ');
-      }
-      return next;
-    });
-  }
-  const addToLine = (i) => (text) =>
-    setValues((prev) => prev.map((x, j) => (j === i ? [x.trim(), text].filter(Boolean).join(' ') : x)));
-
+function TopFive({ title, values, setValues, showMissing }) {
   return (
     <>
-      <div className="q-head">
-        <p className="q">{title} <span className="req">*</span></p>
-        {voice.supported && <MicButton id={`${id}-all`} voice={voice} onText={fillFromSpeech} label="Speak all five" wide />}
-      </div>
+      <p className="q">{title} <span className="req">*</span></p>
       {values.map((v, i) => (
         <div className="line" key={i}>
           <span className="n">{i + 1}.</span>
           <input type="text" value={v} maxLength={300} aria-label={`${title} ${i + 1}`} required
             className={showMissing && !v.trim() ? 'missing' : ''}
             onChange={(e) => setValues(values.map((x, j) => (j === i ? e.target.value : x)))} />
-          {voice.supported && <MicButton id={`${id}-${i}`} voice={voice} onText={addToLine(i)} label={`Speak point ${i + 1}`} />}
         </div>
       ))}
     </>
@@ -57,8 +34,6 @@ export default function SiutForm() {
   const [tried, setTried] = useState(false);
   const [status, setStatus] = useState('idle');
   const [error, setError] = useState('');
-  const voice = useVoice();
-  const addTo = (setter) => (text) => setter((prev) => [prev.trim(), text.replace(/[.۔]$/, '')].filter(Boolean).join(' '));
 
   const filled = (l) => l.map((t) => t.trim()).filter(Boolean);
 
@@ -119,17 +94,11 @@ export default function SiutForm() {
           <div className="grid2">
             <label>
               <span>Participant Name <span className="req">*</span></span>
-              <span className="withmic">
-                <input type="text" value={name} onChange={(e) => setName(e.target.value)} />
-                {voice.supported && <MicButton id="name" voice={voice} onText={addTo(setName)} label="Speak your name" />}
-              </span>
+              <input type="text" value={name} onChange={(e) => setName(e.target.value)} />
             </label>
             <label>
               <span>Department/Section <span className="req">*</span></span>
-              <span className="withmic">
-                <input type="text" value={dept} onChange={(e) => setDept(e.target.value)} />
-                {voice.supported && <MicButton id="dept" voice={voice} onText={addTo(setDept)} label="Speak your department" />}
-              </span>
+              <input type="text" value={dept} onChange={(e) => setDept(e.target.value)} />
             </label>
           </div>
         </div>
@@ -178,18 +147,10 @@ export default function SiutForm() {
 
         <div className="section" hidden={tab !== 2}>
           <h2>2. Working with Augmenteck</h2>
-          {voice.supported && (
-            <p className="voice-tip">
-              <b>You can speak instead of typing.</b> Tap <b>Speak all five</b>, say your points one after another
-              (for example “First… Second…”), then tap again to finish. The lines fill in by themselves, and you can correct any word.
-              English or Urdu both work.
-            </p>
-          )}
-          <TopFive title="A. What are the top five things that are working well with Augmenteck?" id="good" values={good} setValues={setGood} showMissing={tried} voice={voice} />
-          <TopFive title="B. What are the top five things that are not working well with Augmenteck?" id="bad" values={bad} setValues={setBad} showMissing={tried} voice={voice} />
+          <TopFive title="A. What are the top five things that are working well with Augmenteck?" id="good" values={good} setValues={setGood} showMissing={tried} />
+          <TopFive title="B. What are the top five things that are not working well with Augmenteck?" id="bad" values={bad} setValues={setBad} showMissing={tried} />
         </div>
 
-        {voice.error && <div className="error" role="alert">{voice.error}</div>}
         {error && <div className="error">{error}</div>}
         {tab === 1 ? (
           <button type="button" className="btn primary" onClick={() => { setTab(2); window.scrollTo({ top: 0, behavior: 'smooth' }); }}>

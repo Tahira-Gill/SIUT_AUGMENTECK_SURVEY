@@ -197,20 +197,3 @@ select.muted { color: var(--muted); }
 .admin-link:hover { color: var(--ink); }
 .line input.missing { border-bottom: 2px solid var(--bad); background: var(--bad-soft); }
 
-/* Voice input */
-.withmic { position: relative; display: block; }
-.withmic input { padding-right: 52px; }
-.withmic .mic { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
-.line { grid-template-columns: 28px minmax(0, 1fr) 44px; }
-.q-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 18px 0 10px; }
-.q-head .q { margin: 0; }
-.mic { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; display: inline-grid; place-items: center; padding: 0; flex: none; }
-.mic:hover:not(:disabled) { border-color: var(--ink); }
-.mic:disabled { opacity: .35; cursor: default; }
-.mic.on { background: var(--bad); border-color: var(--bad); color: #fff; animation: pulse 1.2s ease-in-out infinite; }
-.mic.wide { width: auto; border-radius: 999px; padding: 0 16px; display: inline-flex; gap: 8px; font: inherit; font-weight: 600; font-size: 14px; }
-.spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--ink); animation: spin .8s linear infinite; }
-.voice-tip { background: var(--soft); border-radius: 6px; padding: 12px 14px; font-size: 14px; margin: 0 0 6px; }
-@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(198, 40, 40, .45); } 50% { box-shadow: 0 0 0 8px rgba(198, 40, 40, 0); } }
-@keyframes spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .mic.on, .spin { animation: none; } }

@@ -8,14 +8,15 @@ import { supabase } from '../../lib/supabase';
 const MAX = 5;
 const blank = () => Array(MAX).fill('');
 
-function TopFive({ title, values, onChange }) {
+function TopFive({ title, values, onChange, showMissing }) {
   return (
     <>
-      <p className="q">{title}</p>
+      <p className="q">{title} <span className="req">*</span></p>
       {values.map((v, i) => (
         <div className="line" key={i}>
           <span className="n">{i + 1}.</span>
-          <input type="text" value={v} maxLength={300} aria-label={`${title} ${i + 1}`}
+          <input type="text" value={v} maxLength={300} aria-label={`${title} ${i + 1}`} required
+            className={showMissing && !v.trim() ? 'missing' : ''}
             onChange={(e) => onChange(values.map((x, j) => (j === i ? e.target.value : x)))} />
         </div>
       ))}
@@ -30,6 +31,7 @@ export default function SiutForm() {
   const [good, setGood] = useState(blank);
   const [bad, setBad] = useState(blank);
   const [tab, setTab] = useState(1);
+  const [tried, setTried] = useState(false);
   const [status, setStatus] = useState('idle');
   const [error, setError] = useState('');
 
@@ -41,9 +43,9 @@ export default function SiutForm() {
     if (!name.trim()) msg = 'Please enter your name.';
     else if (!dept.trim()) msg = 'Please enter your department or section.';
     else if (READINESS.some((r) => !ready[r.key])) { msg = 'Question 1: please choose a colour for each row.'; goTo = 1; }
-    else if (!filled(good).length) { msg = 'Question 2 A: please list at least one thing that is working well.'; goTo = 2; }
-    else if (!filled(bad).length) { msg = 'Question 2 B: please list at least one thing that is not working well.'; goTo = 2; }
-    if (msg) { setError(msg); if (goTo) setTab(goTo); return; }
+    else if (filled(good).length < MAX) { msg = `Question 2 A: please fill in all ${MAX} things that are working well (${MAX - filled(good).length} left).`; goTo = 2; }
+    else if (filled(bad).length < MAX) { msg = `Question 2 B: please fill in all ${MAX} things that are not working well (${MAX - filled(bad).length} left).`; goTo = 2; }
+    if (msg) { setError(msg); setTried(true); if (goTo) setTab(goTo); return; }
     setError(''); setStatus('sending');
 
     const toItems = (l) => filled(l).map((text, i) => ({ rank: i + 1, text, area: null }));
@@ -66,7 +68,7 @@ export default function SiutForm() {
   }
 
   function reset() {
-    setName(''); setDept(''); setReady({}); setGood(blank()); setBad(blank()); setTab(1); setStatus('idle');
+    setName(''); setDept(''); setReady({}); setGood(blank()); setBad(blank()); setTab(1); setTried(false); setStatus('idle');
   }
 
   if (status === 'done') {
@@ -106,7 +108,7 @@ export default function SiutForm() {
             1. Department Readiness{READINESS.every((r) => ready[r.key]) && <span className="done">✓</span>}
           </button>
           <button type="button" role="tab" aria-selected={tab === 2} className={`tab ${tab === 2 ? 'on' : ''}`} onClick={() => setTab(2)}>
-            2. Working with Augmenteck{filled(good).length > 0 && filled(bad).length > 0 && <span className="done">✓</span>}
+            2. Working with Augmenteck{filled(good).length === MAX && filled(bad).length === MAX && <span className="done">✓</span>}
           </button>
         </div>
 
@@ -145,8 +147,8 @@ export default function SiutForm() {
 
         <div className="section" hidden={tab !== 2}>
           <h2>2. Working with Augmenteck</h2>
-          <TopFive title="A. What are the top five things that are working well with Augmenteck?" values={good} onChange={setGood} />
-          <TopFive title="B. What are the top five things that are not working well with Augmenteck?" values={bad} onChange={setBad} />
+          <TopFive title="A. What are the top five things that are working well with Augmenteck?" values={good} onChange={setGood} showMissing={tried} />
+          <TopFive title="B. What are the top five things that are not working well with Augmenteck?" values={bad} onChange={setBad} showMissing={tried} />
         </div>
 
         {error && <div className="error">{error}</div>}

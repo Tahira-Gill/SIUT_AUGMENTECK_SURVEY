@@ -193,3 +193,6 @@ select.muted { color: var(--muted); }
 .tab .done { color: var(--good); margin-left: 6px; }
 .navrow { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; }
 @media (max-width: 760px) { .tab { flex: 1 1 50%; font-size: 14px; padding: 10px 8px; } }
+.admin-link { color: var(--muted); font-size: 13px; text-decoration: underline; }
+.admin-link:hover { color: var(--ink); }
+.line input.missing { border-bottom: 2px solid var(--bad); background: var(--bad-soft); }

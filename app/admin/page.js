@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { TABLES, AUG_REVIEW, READINESS, LIGHTS } from '../../lib/survey';
+import { TABLES, READINESS, LIGHTS } from '../../lib/survey';
 import Header from '../../components/Header';
 import { supabase } from '../../lib/supabase';
 
@@ -190,97 +190,10 @@ function SiutView({ rows }) {
   );
 }
 
-/* ───────── Q1: Augmenteck answers view ───────── */
-function AugView({ rows }) {
-  const [idx, setIdx] = useState(0);
-  const a = rows[idx];
-
-  function exportCsv() {
-    const L = [['submitted_at', 'respondent', 'designation', 'system', 'scope', 'standard', 'flow', 'timing', 'target_go_live', 'notes'].join(',')];
-    rows.forEach((r) => (r.integrations || []).forEach((i) =>
-      L.push([r.created_at, r.respondent_name, r.designation, i.system, i.scope, i.standard, i.flow, i.timing, i.go_live, i.notes].map(esc).join(','))));
-    L.push('');
-    L.push(['submitted_at', 'respondent', 'question', 'answer'].join(','));
-    rows.forEach((r) => {
-      L.push([r.created_at, r.respondent_name, 'B4 Cutover', r.b4_cutover].map(esc).join(','));
-      AUG_REVIEW.forEach(([n, l, k]) => L.push([r.created_at, r.respondent_name, `${n} ${l}`, r[k]].map(esc).join(',')));
-    });
-    download(`augmentec_response_${stamp()}.csv`, L);
-  }
-
-  if (!a) return <section className="section"><p className="empty">No answer from Augmenteck yet.</p></section>;
-
-  const integ = a.integrations || [];
-  const pill = (v) => (v === 'In base scope' ? 'ok' : v === 'Not planned' ? 'x' : v ? 'm' : '');
-  const noDate = (r) => !r.go_live && r.scope && r.scope !== 'Not planned';
-  const gaps = AUG_REVIEW.filter(([, , k]) => !a[k]).length + integ.filter(noDate).length;
-
-  return (
-    <>
-      <div className="toolbar">
-        {rows.length > 1 && (
-          <select value={idx} onChange={(e) => setIdx(+e.target.value)} aria-label="Choose response">
-            {rows.map((r, i) => (
-              <option key={r.id} value={i}>
-                {r.respondent_name}, {new Date(r.created_at).toLocaleDateString('en-GB')}{i === 0 ? ' (latest)' : ''}
-              </option>
-            ))}
-          </select>
-        )}
-        <button className="btn ghost" onClick={exportCsv}>Export CSV</button>
-      </div>
-      <p className="help">
-        Answered by <b>{a.respondent_name}</b>, {a.designation}
-        {a.email ? ` · ${a.email}` : ''} · {new Date(a.created_at).toLocaleDateString('en-GB')}
-      </p>
-
-      <div className="tiles">
-        <div className="tile"><span className="big">{integ.length}</span><span>systems listed</span></div>
-        <div className="tile good"><span className="big">{integ.filter((r) => r.scope === 'In base scope').length}</span><span>in base scope</span></div>
-        <div className="tile bad"><span className="big">{integ.filter((r) => r.scope === 'Extra cost').length}</span><span>at extra cost</span></div>
-        <div className="tile"><span className="big text">{a.b4_cutover || '–'}</span><span>cutover</span></div>
-        <div className="tile bad"><span className="big">{gaps}</span><span>gaps to follow up</span></div>
-      </div>
-
-      <section className="section">
-        <h2>A. Planned integrations</h2>
-        <div className="scroll">
-          <table className="itab">
-            <thead><tr><th>System</th><th>Scope</th><th>Standard</th><th>Flow</th><th>Timing</th><th>Go-live</th><th>Notes</th></tr></thead>
-            <tbody>
-              {integ.map((r, i) => (
-                <tr key={i}>
-                  <td><b>{r.system}</b></td>
-                  <td>{r.scope && <span className={`pill ${pill(r.scope)}`}>{r.scope}</span>}</td>
-                  <td>{r.standard}</td><td>{r.flow}</td><td>{r.timing}</td>
-                  <td>{r.go_live || (noDate(r) && <span className="pill x">No date</span>)}</td>
-                  <td>{r.notes}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section className="section">
-        <h2>B. Written answers</h2>
-        {AUG_REVIEW.map(([n, l, k]) => (
-          <div className="ans" key={k}>
-            <b>{n} · {l}{k === 'b4_rollback_plan' && a.b4_cutover ? ` (${a.b4_cutover})` : ''}</b>
-            {a[k] ? <div className="pre">{a[k]}</div> : <div className="missing">Not answered: follow up</div>}
-          </div>
-        ))}
-      </section>
-    </>
-  );
-}
-
 /* ───────── Page ───────── */
 export default function Admin() {
   const [session, setSession] = useState(undefined);
   const [siut, setSiut] = useState([]);
-  const [aug, setAug] = useState([]);
-  const [tab, setTab] = useState('siut');
   const [err, setErr] = useState('');
 
   useEffect(() => {
@@ -293,22 +206,16 @@ export default function Admin() {
 
   async function load() {
     const sb = supabase();
-    const [s, a] = await Promise.all([
-      sb.from(TABLES.siut).select('*').order('created_at', { ascending: false }),
-      sb.from(TABLES.augmentec).select('*').order('created_at', { ascending: false }),
-    ]);
-    const e = s.error || a.error;
-    if (e) setErr(e.message);
-    else setErr('');
+    const s = await sb.from(TABLES.siut).select('*').order('created_at', { ascending: false });
+    setErr(s.error ? s.error.message : '');
     setSiut(s.data || []);
-    setAug(a.data || []);
   }
   useEffect(() => { if (session) load(); }, [session]);
 
   if (session === undefined) return <main className="wrap"><p className="help">Loading…</p></main>;
   if (!session) return err ? <main className="wrap"><div className="error">{err}</div></main> : <Login />;
 
-  const isEmptyForUser = !siut.length && !aug.length;
+  const isEmptyForUser = !siut.length;
 
   return (
     <main className="wrap wide">
@@ -321,17 +228,13 @@ export default function Admin() {
         </div>
       </div>
 
-      <div className="seg" role="tablist">
-        <button className={tab === 'siut' ? 'on' : ''} onClick={() => setTab('siut')}>SIUT committee feedback ({siut.length})</button>
-        <button className={tab === 'aug' ? 'on' : ''} onClick={() => setTab('aug')}>Augmenteck: integrations and migration ({aug.length})</button>
-      </div>
 
       {err && <div className="error">{err}</div>}
       {isEmptyForUser && !err && (
         <p className="help">No responses yet. If you expected some, check that <b>{session.user.email}</b> is the email in the <code>survey_admins</code> table.</p>
       )}
 
-      {tab === 'siut' ? <SiutView rows={siut} /> : <AugView rows={aug} />}
+      <SiutView rows={siut} />
     </main>
   );
 }
